@@ -58,6 +58,8 @@
     </dependencies>
 
     <build>
+        <!-- Тесты проекта находятся в корневой папке test/java -->
+        <testSourceDirectory>test/java</testSourceDirectory>
         <finalName>kip</finalName>
 
         <!-- Явно указываем Maven копировать ресурсы (HTML, CSS, JS) -->
@@ -113,8 +115,8 @@
             или       mvn test -Pwith-tests
             Или можно временно отключить prod-профиль:
                       mvn clean package -P!prod
-            ВНИМАНИЕ: StressTest и Stress2 обращаются к реальной kip.db.
-            Перед запуском сделайте бэкап kip.db.
+            Тест test/java/org/example/DeviceEndpointStressTest.java обращается к работающему серверу localhost:8080.
+            Перед запуском убедитесь, что KIP Manager запущен.
         -->
         <profile>
             <id>with-tests</id>
@@ -125,4 +127,3 @@
         </profile>
     </profiles>
 </project>
-

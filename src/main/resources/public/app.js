@@ -152,8 +152,14 @@ function deviceNotificationError(error, device) {
     return message;
 }
 
+const recentToastMessages = new Map();
+
 function showToast(title, body, kind) {
     const box = document.getElementById('toasts');
+    const dedupeKey = String(body || title || '').trim();
+    const now = Date.now();
+    if (dedupeKey && recentToastMessages.has(dedupeKey) && now - recentToastMessages.get(dedupeKey) < 1800) return;
+    if (dedupeKey) recentToastMessages.set(dedupeKey, now);
     if (!box) return;
     const el = document.createElement('div');
     el.className = 'toast' + (kind ? ' toast-' + kind : '');
@@ -247,8 +253,27 @@ function finishLoading() {
 
 async function apiFetch(url, opts) {
     beginLoading();
-    try { return await fetch(url, opts); }
-    finally { finishLoading(); }
+    try {
+        const response = await fetch(url, opts);
+        if (response.status === 403) {
+            const payload = await response.clone().json().catch(() => ({}));
+            const message = String(payload.error || payload.message || 'У этой учётной записи нет прав на выполнение действия.');
+            if (/гость|guest/i.test(message)) {
+                const notice = 'Вход выполнен как «Гость». Просмотр доступен, но это действие разрешено только авторизованным пользователям.';
+                showToast('Действие недоступно', notice, 'warning');
+                // Помечаем ответ, чтобы вызывающий код мог не дублировать уведомление.
+                response.kipGuestNotice = true;
+            }
+        }
+        return response;
+    } catch (error) {
+        const message = 'Нет связи с сервером. Проверьте подключение и доступность сервера, затем повторите действие.';
+        showToast('Связь с сервером потеряна', message, 'error');
+        const connectionError = new Error(message);
+        connectionError.cause = error;
+        connectionError.kipConnectionError = true;
+        throw connectionError;
+    } finally { finishLoading(); }
 }
 
 function ensureLoadingOverlay(wrap) {
@@ -881,7 +906,7 @@ function renderWorkflowTab(key, reset = true) {
     const target = (state.movements || []).find(m => Number(m.id) === Number(addDevicesToMovementId));
     if (label) label.textContent = target ? `№${target.id} · ${target.eventType || 'Перемещение'}` : '';
     const confirm = host.querySelector('.workflow-confirm-add-movement');
-    if (confirm) confirm.disabled = workflowSelection[key].size === 0 || workflowSelection[key].size > 50;
+    if (confirm) confirm.disabled = workflowSelection[key].size === 0 || workflowSelection[key].size > 150;
     }
 
     const empty = host.querySelector('.workflow-empty');
@@ -925,12 +950,12 @@ function updateWorkflowToolbar(key) {
     const selected = workflowSelection[key].size;
     host.querySelector('.workflow-selected-count').textContent = `Выбрано: ${selected}`;
     const addConfirm = host.querySelector('.workflow-confirm-add-movement');
-    if (addConfirm) addConfirm.disabled = selected === 0 || selected > 50;
+    if (addConfirm) addConfirm.disabled = selected === 0 || selected > 150;
     host.querySelectorAll('.workflow-action').forEach(btn => {
         const action = workflowTabs[key].actions[Number(btn.dataset.actionIndex)];
-        const overBatchLimit = selected > 50;
+        const overBatchLimit = selected > 150;
         btn.disabled = selected === 0 || overBatchLimit;
-        btn.title = overBatchLimit ? 'За одну операцию можно переместить не более 50 приборов' : '';
+        btn.title = overBatchLimit ? 'За одну операцию можно переместить не более 150 приборов' : '';
     });
 }
 
@@ -965,8 +990,8 @@ function showMovementTransition(fromTab, destinationTab, count, mode = 'move') {
 async function moveSelectedDevices(fromTab, action) {
     const ids = [...workflowSelection[fromTab]];
     if (!ids.length) return;
-    if (ids.length > 50) {
-        showToast('Превышен лимит перемещения', `За одну операцию разрешено перемещать не более 50 приборов. Сейчас выбрано: ${ids.length}. Снимите выделение с лишних приборов.`, 'error');
+    if (ids.length > 150) {
+        showToast('Превышен лимит перемещения', `За одну операцию разрешено перемещать не более 150 приборов. Сейчас выбрано: ${ids.length}. Снимите выделение с лишних приборов.`, 'error');
         return;
     }
     const selectedDevices = ids.map(id => state.devices.find(d => Number(d.id) === id)).filter(Boolean);
@@ -1693,6 +1718,21 @@ async function initializeAuth() {
     }
 }
 
+function showLoginSplash() {
+    const splash = document.getElementById('appSplash');
+    if (!splash) return;
+    const userLabel = document.getElementById('appSplashUser');
+    if (userLabel) userLabel.textContent = state.user?.name || state.user?.login || 'Пользователь';
+    splash.classList.remove('is-hidden');
+    splash.classList.add('is-visible');
+    splash.setAttribute('aria-hidden', 'false');
+    window.setTimeout(() => {
+        splash.classList.remove('is-visible');
+        splash.classList.add('is-hidden');
+        splash.setAttribute('aria-hidden', 'true');
+    }, 1000);
+}
+
 async function afterLogin() {
     applyRoleUI();
     try {
@@ -1700,6 +1740,7 @@ async function afterLogin() {
     } catch (e) {
         showToast('Ошибка загрузки данных', e.message, 'error');
     }
+    showLoginSplash();
 }
 
 async function loginSelectedUser(login, password = '') {
@@ -2614,14 +2655,7 @@ function updateLiveClock() {
     }).format(now);
 }
 document.addEventListener('DOMContentLoaded', () => {
-    // Заставка показывается поверх интерфейса, не задерживая загрузку данных.
-    const splash = document.getElementById('appSplash');
-    if (splash) {
-        window.setTimeout(() => {
-            splash.classList.add('is-hidden');
-            window.setTimeout(() => splash.remove(), 480);
-        }, 1000);
-    }
+    // Заставка не показывается при открытии страницы — только после успешного входа.
     initializeWorkflowTabs();
     updateLiveClock();
     window.setInterval(updateLiveClock, 1000);

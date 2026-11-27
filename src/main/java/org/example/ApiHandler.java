@@ -507,9 +507,7 @@ public class ApiHandler implements HttpHandler {
             raw = readLimited(in, MAX_PHOTO_BYTES);
         }
 
-        if (raw != null) {
-            System.out.printf("[HTTP IN ] %s %s | Получено от клиента: %d байт (фото)%n", ex.getRequestMethod(), ex.getRequestURI().getPath(), raw.length);
-        }
+        logMemory("HTTP IN " + ex.getRequestMethod() + " " + ex.getRequestURI().getPath() + " (фото)");
 
         if (raw == null) { sendJson(ex, 413, new JSONObject().put("error", "file too large")); return; }
         if (raw.length == 0) { sendJson(ex, 400, new JSONObject().put("error", "empty body")); return; }
@@ -719,8 +717,8 @@ public class ApiHandler implements HttpHandler {
     private static void logMemory(String stage) {
         Runtime r = Runtime.getRuntime();
         long used = r.totalMemory() - r.freeMemory();
-        System.out.printf(java.util.Locale.ROOT, "[RAM] %s | heap used %.1f МБ / committed %.1f МБ / max %.1f МБ%n",
-                stage, used / 1048576.0, r.totalMemory() / 1048576.0, r.maxMemory() / 1048576.0);
+     //   System.out.printf(java.util.Locale.ROOT, "[RAM] %s | heap used %.1f МБ / committed %.1f МБ / max %.1f МБ%n",
+       //         stage, used / 1048576.0, r.totalMemory() / 1048576.0, r.maxMemory() / 1048576.0);
     }
 
     private void stats(HttpExchange ex) throws IOException, SQLException {
@@ -869,10 +867,7 @@ public class ApiHandler implements HttpHandler {
             byte[] bytes = in.readAllBytes();
             String body = new String(bytes, StandardCharsets.UTF_8);
 
-            // Логируем размер принятого JSON, если он не пустой (GET-запросы обычно пустые)
-            if (bytes.length > 0) {
-                System.out.printf("[HTTP IN ] %s %s | Получено от клиента: %d байт (JSON)%n", ex.getRequestMethod(), ex.getRequestURI().getPath(), bytes.length);
-            }
+            logMemory("HTTP IN " + ex.getRequestMethod() + " " + ex.getRequestURI().getPath() + " (JSON)");
 
             return body.isEmpty() ? new JSONObject() : new JSONObject(body);
         }
@@ -885,7 +880,7 @@ public class ApiHandler implements HttpHandler {
         ex.sendResponseHeaders(code, bytes.length);
         try (OutputStream out = ex.getResponseBody()) { out.write(bytes); }
 
-        System.out.printf("[HTTP OUT] %s %s | Отправлено: %d байт (без сжатия)%n", ex.getRequestMethod(), ex.getRequestURI().getPath(), bytes.length);
+        logMemory("HTTP OUT " + ex.getRequestMethod() + " " + ex.getRequestURI().getPath());
     }
 
     /**
@@ -907,14 +902,8 @@ public class ApiHandler implements HttpHandler {
         ex.sendResponseHeaders(code, out.length);
         try (OutputStream os = ex.getResponseBody()) { os.write(out); }
 
-        if (gzip) {
-            long saved = raw.length - out.length;
-            double ratio = 100.0 - ((double) out.length / raw.length * 100.0);
-            System.out.printf("[HTTP OUT] %s %s | Исходный: %d байт | Отправлено (gzip): %d байт | Экономия: %d байт (%.1f%%)%n",
-                    ex.getRequestMethod(), ex.getRequestURI().getPath(), raw.length, out.length, saved, ratio);
-        } else {
-            System.out.printf("[HTTP OUT] %s %s | Отправлено: %d байт (без сжатия)%n", ex.getRequestMethod(), ex.getRequestURI().getPath(), out.length);
-        }
+        logMemory("HTTP OUT " + ex.getRequestMethod() + " " + ex.getRequestURI().getPath()
+                + (gzip ? " (gzip)" : ""));
     }
 
     private static boolean acceptsGzip(HttpExchange ex) {

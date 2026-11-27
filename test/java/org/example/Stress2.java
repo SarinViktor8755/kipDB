@@ -276,4 +276,3 @@ public class Stress2 {
         long durationMs;
     }
 }
-

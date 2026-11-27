@@ -1282,7 +1282,7 @@ table.devices tbody td { font-weight: 600; }
 }
 
 
-/* Стартовая заставка KIP Manager */
+/* Короткая заставка после успешного входа */
 .app-splash {
     position: fixed;
     inset: 0;
@@ -1290,28 +1290,43 @@ table.devices tbody td { font-weight: 600; }
     display: grid;
     place-items: center;
     overflow: hidden;
-    background: rgba(7, 27, 61, .16);
+    background: rgba(7, 27, 61, .10);
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: opacity .28s ease, visibility .28s ease;
+}
+.app-splash.is-visible {
     opacity: 1;
     visibility: visible;
-    pointer-events: none;
-    transition: opacity .30s ease, visibility .30s ease;
 }
+.app-splash-content {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    transform: translateY(8px) scale(.94);
+    transition: transform .32s cubic-bezier(.2,.8,.2,1);
+}
+.app-splash.is-visible .app-splash-content { transform: translateY(0) scale(1); }
 .app-splash-image {
     display: block;
     width: clamp(150px, 22vw, 260px);
     height: auto;
     max-width: 42vw;
-    max-height: 42vh;
+    max-height: 36vh;
     object-fit: contain;
     filter: drop-shadow(0 8px 24px rgba(0, 0, 0, .35));
     user-select: none;
     -webkit-user-drag: none;
 }
-.app-splash.is-hidden {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
+.app-splash-user {
+    color: var(--text);
+    font-size: 17px;
+    font-weight: 700;
+    text-shadow: 0 1px 8px rgba(0,0,0,.18);
 }
+.app-splash.is-hidden { opacity: 0; visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
-    .app-splash { transition: none; }
+    .app-splash, .app-splash-content { transition: none; }
 }

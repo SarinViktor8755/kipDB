@@ -1253,7 +1253,7 @@ public class Db {
     /** Adds devices to an existing movement batch without rewriting its date or metadata. */
     public static int addDevicesToExistingMovement(long movementId, JSONArray deviceIds, String user) throws SQLException {
         if (movementId <= 0 || deviceIds == null || deviceIds.length() == 0) throw new SQLException("Выберите перемещение и хотя бы один прибор");
-        if (deviceIds.length() > 50) throw new SQLException("За один раз можно добавить не более 50 приборов");
+        if (deviceIds.length() > 150) throw new SQLException("За один раз можно добавить не более 150 приборов");
         Set<Long> uniqueIds = new LinkedHashSet<>();
         for (int i = 0; i < deviceIds.length(); i++) uniqueIds.add(deviceIds.getLong(i));
         if (uniqueIds.size() != deviceIds.length()) throw new SQLException("В списке есть повторяющиеся приборы");
