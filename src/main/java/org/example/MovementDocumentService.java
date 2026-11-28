@@ -50,6 +50,9 @@ public final class MovementDocumentService {
                     case "defect" -> fillDefects(wb, devices);
                     case "manometers" -> fillManometers(wb, devices);
                 }
+                // После заполнения все нужные значения уже перенесены в Workbook.
+                // Освобождаем список и разобранные details_json до сериализации XLSX.
+                devices.clear();
                 logStage(type, "заполнение листов", stage,
                         "листов=" + wb.getNumberOfSheets() + ", строк=" + countRows(wb)
                                 + ", стилей до/после=" + stylesBefore + "/" + wb.getNumCellStyles());
@@ -217,7 +220,9 @@ public final class MovementDocumentService {
                 CellRangeAddress shifted = region.copy();
                 shifted.setFirstRow(region.getFirstRow() + offset);
                 shifted.setLastRow(region.getLastRow() + offset);
-                sh.addMergedRegion(shifted);
+                // Смещённые диапазоны повторяют исходные объединения и не пересекаются
+                // с предыдущими блоками; пропускаем дорогую проверку пересечений POI.
+                sh.addMergedRegionUnsafe(shifted);
             }
         }
 
@@ -356,3 +361,6 @@ public final class MovementDocumentService {
 
     private static String clean(String value) { return value == null ? "" : value.trim(); }
 }
+
+
+
